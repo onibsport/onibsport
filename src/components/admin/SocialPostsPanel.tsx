@@ -145,6 +145,20 @@ function ShareImage({
  * in. Posts arrive with a Claude chat reply or an AI Desk draft, or can be
  * written for any story from here.
  */
+/** The TikTok title: the post's "TITLE:" line, without the label. */
+function tiktokTitle(text: string) {
+  return text.match(/^\s*TITLE:\s*(.+)$/im)?.[1]?.trim() ?? "";
+}
+
+/** The TikTok description: the post without its TITLE line or image text. */
+function tiktokCaption(text: string) {
+  return withoutImageText(text)
+    .split("\n")
+    .filter((line) => !/^\s*TITLE:/i.test(line))
+    .join("\n")
+    .trim();
+}
+
 export default function SocialPostsPanel({
   slug,
   published,
@@ -370,13 +384,25 @@ export default function SocialPostsPanel({
                 {copied === current.id ? <Check size={16} weight="bold" className="text-orange" aria-hidden="true" /> : <ClipboardText size={16} weight="bold" aria-hidden="true" />}
                 {copied === current.id ? "Copied" : "Copy post"}
               </button>
-              {current.shareUrl && link && (
+              {current.id === "tiktok" && tiktokTitle(text) && (
+                <button
+                  type="button"
+                  onClick={() => copy(tiktokTitle(text), "tiktok-title")}
+                  className="flex cursor-pointer items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-ink ring-1 ring-line hover:ring-ink"
+                >
+                  {copied === "tiktok-title" ? <Check size={16} weight="bold" className="text-orange" aria-hidden="true" /> : <ClipboardText size={16} weight="bold" aria-hidden="true" />}
+                  {copied === "tiktok-title" ? "Title copied" : "Copy title"}
+                </button>
+              )}
+              {current.shareUrl && (link || !current.linkInPost) && (
                 <a
                   href={current.shareUrl(text, link)}
                   target="_blank"
                   rel="noopener noreferrer"
                   onClick={() => {
+                    // Composers that can't be pre-filled: copy the post so it only needs pasting.
                     if (current.id === "facebook") void copy(withoutImageText(text), current.id);
+                    if (current.id === "tiktok") void copy(tiktokCaption(text), current.id);
                   }}
                   className="flex items-center gap-1.5 rounded-full bg-white px-4 py-2 text-sm font-bold text-ink ring-1 ring-line hover:ring-ink"
                 >

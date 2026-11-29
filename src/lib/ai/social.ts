@@ -57,7 +57,10 @@ export const SOCIAL_PLATFORMS: PlatformInfo[] = [
     label: "TIKTOK",
     limit: 2200,
     linkInPost: false,
-    tip: "Post it as a photo: upload the share image below, put the TITLE in TikTok's title box and the rest in the description. TikTok captions can't hold a clickable link: readers use the link in your bio (your Onibsport links page, where the story shows under Just posted).",
+    // TikTok has no web link that pre-fills a post, so the caption is copied and TikTok Studio's upload page opens.
+    shareUrl: () => "https://www.tiktok.com/tiktokstudio/upload",
+    shareLabel: "Copy & open TikTok Studio",
+    tip: "Post it as a photo: the caption is copied when you open TikTok Studio. Upload the share image below, paste the caption into the description, and use Copy title for the title box. TikTok captions can't hold a clickable link: readers use the link in your bio (your Onibsport links page, where the story shows under Just posted).",
   },
   {
     id: "whatsapp",
