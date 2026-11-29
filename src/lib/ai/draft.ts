@@ -5,6 +5,7 @@ import { SourceItem } from "@/lib/ai/queue";
 import { fetchSourceArticle } from "@/lib/ai/sourceText";
 import { CategorySlug } from "@/lib/types";
 import { SOCIAL_REPLY_FORMAT, SOCIAL_RULES, type SocialKit } from "@/lib/ai/social";
+import { HOUSE_VOICE } from "@/lib/ai/voice";
 
 /** Model the AI Desk writes with. */
 const MODEL = "claude-sonnet-5";
@@ -75,6 +76,8 @@ export interface InternalLink {
 }
 
 const SYSTEM_PROMPT = `You are the Onibsport AI Desk — a veteran football chief editor with 15+ years running desks at major sports outlets, and an expert SEO writer. You are given source material about a football story (usually the full text of another outlet's article, sometimes only an alert snippet) and you produce a complete, original, publication-ready Onibsport article. Read the source for facts, then write it fresh in your own words. Never copy the source's sentences.
+
+${HOUSE_VOICE}
 
 Headline
 - Punchy and high click-through, but it must accurately reflect the article. No false or overpromising claims.
