@@ -28,6 +28,7 @@ export function articleData(data: ArticleInput, existing?: Pick<Article, "publis
     imageFocus: data.imageFocus || null,
     coverImage: data.coverImage || null,
     shareText: data.shareText?.trim() || null,
+    shareDesign: data.shareDesign ?? "classic",
     keyPoints: (data.keyPoints ?? "")
       .split("\n")
       .map((p) => p.trim())

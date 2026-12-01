@@ -27,6 +27,7 @@ import FocalPointPicker from "@/components/admin/FocalPointPicker";
 import { hasCustomShareImage } from "@/lib/shareImage";
 import { cn } from "@/lib/utils";
 import { isOwnPhotoHost } from "@/lib/imageUrl";
+import { isShareDesign } from "@/lib/shareDesigns";
 
 /** Stories should be at least this long before they're published. */
 const MIN_WORDS = 400;
@@ -80,6 +81,8 @@ export interface ArticleFormValues {
   coverImage: string;
   /** The social headline on the share card and link preview. */
   shareText: string;
+  /** The share image design (lib/shareDesigns.ts). */
+  shareDesign?: string;
   /** One point per line. */
   keyPoints: string;
   author: string;
@@ -160,6 +163,7 @@ export default function ArticleForm({
       imageFocus: "",
       coverImage: "",
       shareText: "",
+      shareDesign: "classic",
       keyPoints: "",
       author: DEFAULT_AUTHOR,
       source: "",
@@ -1011,6 +1015,9 @@ export default function ArticleForm({
           shareText={values.shareText}
           onShareTextChange={(text) => update("shareText", text)}
           focus={values.imageFocus}
+          shareDesign={isShareDesign(values.shareDesign) ? values.shareDesign : "classic"}
+          onShareDesignChange={(design) => update("shareDesign", design)}
+          source={values.source}
         />
 
         <section className="overflow-hidden rounded-2xl bg-white ring-1 ring-line">

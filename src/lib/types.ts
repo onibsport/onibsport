@@ -39,6 +39,8 @@ export interface Article {
   coverImage: string;
   /** The social headline on the share card. */
   shareText?: string;
+  /** The share image design (lib/shareDesigns.ts). */
+  shareDesign?: string;
   /** The "Key points" box at the top of the story. */
   keyPoints?: string[];
   body: string[];

@@ -11,6 +11,7 @@ interface ShareableStory {
   coverImage?: string | null;
   shareText?: string | null;
   imageFocus?: string | null;
+  shareDesign?: string | null;
 }
 
 /** True when the editor uploaded their own share image (not the lead photo or a built-in placeholder). */
@@ -27,7 +28,7 @@ export function shareTextFor(story: Pick<ShareableStory, "title" | "shareText">)
 /** A short fingerprint of what the card shows, so networks fetch a fresh card after an edit. */
 function version(story: ShareableStory): string {
   let h = 5381;
-  for (const ch of `t3|${shareTextFor(story)}|${story.image}|${story.imageFocus ?? ""}`) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
+  for (const ch of `t4|${shareTextFor(story)}|${story.image}|${story.imageFocus ?? ""}|${story.shareDesign ?? ""}`) h = ((h << 5) + h + ch.charCodeAt(0)) >>> 0;
   return h.toString(36);
 }
 

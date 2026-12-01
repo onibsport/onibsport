@@ -36,6 +36,7 @@ function toArticle(row: ArticleWithCategory): Article {
     imageFocus: row.imageFocus ?? undefined,
     coverImage: row.coverImage || row.image,
     shareText: row.shareText ?? undefined,
+    shareDesign: row.shareDesign,
     keyPoints: row.keyPoints
       .split("\n")
       .map((p) => p.replace(/^[-•*]\s*/, "").trim())

@@ -3,6 +3,7 @@ import { getArticleBySlug } from "@/lib/data/db-articles";
 import { renderShareCard } from "@/lib/shareCard";
 import { shareTextFor } from "@/lib/shareImage";
 import { parseFocus } from "@/lib/focus";
+import { isShareDesign, pullQuote } from "@/lib/shareDesigns";
 
 /**
  * A story's branded link-preview image (1200 × 630): the lead photo with the
@@ -36,13 +37,20 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
   if (!article) {
     return asJpeg(await renderShareCard({ origin: request.nextUrl.origin, text: "Football news with an African lens", shape: "landscape" }));
   }
+  // The design chosen in the editor; the quote design needs a pull quote, otherwise it's the classic card.
+  const quote = pullQuote(article.body.join("\n\n"));
+  const chosen = isShareDesign(article.shareDesign) ? article.shareDesign : "classic";
+  const design = chosen === "quote" && !quote ? "classic" : chosen;
   return asJpeg(
     await renderShareCard({
       origin: request.nextUrl.origin,
       image: article.image,
-      text: shareTextFor(article),
+      text: design === "quote" && quote ? quote.text : shareTextFor(article),
+      quoteBy: quote?.by,
       focus: parseFocus(article.imageFocus),
       shape: "landscape",
+      design,
+      source: article.source,
     })
   );
 }

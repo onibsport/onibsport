@@ -18,6 +18,7 @@ export const articleInputSchema = z.object({
     .or(z.literal("")),
   coverImage: z.string().max(1000).optional().or(z.literal("")),
   shareText: z.string().max(120).optional().or(z.literal("")),
+  shareDesign: z.enum(["classic", "breaking", "transfer", "quote"]).optional(),
   keyPoints: z.string().max(1500).optional().or(z.literal("")),
   author: z.string().min(1).max(120),
   source: z.string().max(200).optional().or(z.literal("")),
