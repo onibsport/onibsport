@@ -35,6 +35,8 @@ model Article {
   imageFocus       String?
   /// The social headline on the share card (a teaser, not the article title).
   shareText        String?
+  /// The share image design: classic, breaking, transfer or quote (see lib/shareCard.tsx).
+  shareDesign      String        @default("classic")
   /// The "Key points" box at the top of the story, one point per line.
   keyPoints        String        @default("")
   author           String

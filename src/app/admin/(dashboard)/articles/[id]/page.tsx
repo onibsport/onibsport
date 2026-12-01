@@ -56,6 +56,7 @@ export default async function EditArticlePage({ params }: { params: Promise<{ id
             imageFocus: article.imageFocus ?? "",
             coverImage: article.coverImage ?? article.image,
             shareText: article.shareText ?? "",
+            shareDesign: article.shareDesign,
             keyPoints: article.keyPoints,
             author: article.author,
             source: article.source ?? "",

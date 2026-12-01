@@ -1,5 +1,7 @@
 import { ImageResponse } from "next/og";
 import { isOptimizable } from "@/lib/imageUrl";
+import type { ShareDesign } from "@/lib/shareDesigns";
+export { SHARE_DESIGNS, type ShareDesign } from "@/lib/shareDesigns";
 
 /**
  * Onibsport's share card, drawn as a PNG, matching the house template: the
@@ -7,9 +9,16 @@ import { isOptimizable } from "@/lib/imageUrl";
  * top-left, and a huge white headline sits centred in the lower third with an
  * orange "LINK IN BIO FOR MORE" line under it (the bio link is the /links hub).
  *
- * One design in two shapes:
- * - "portrait" 1080 × 1350 (4:5) for Facebook + Instagram and TikTok photo
- *   posts: the tallest shape Instagram and Facebook show at full size.
+ * Four designs, all with the same logo, fonts, colours and orange line so a
+ * post is recognisably Onibsport: "classic" (photo and headline), "breaking"
+ * (orange strip and BREAKING NEWS badge), "transfer" (gold TRANSFER NEWS badge
+ * over an indigo fade) and "quote" (the story's pull quote and who said it).
+ * News and quote cards carry a small "Source: …" line.
+ *
+ * Four shapes:
+ * - "portrait" 1080 × 1350 (4:5) for Facebook, Instagram and TikTok feeds.
+ * - "story" 1080 × 1920 (9:16) for TikTok, Reels and WhatsApp Status.
+ * - "square" 1080 × 1080 (1:1).
  * - "landscape" 1200 × 630 for link previews on Facebook, X, WhatsApp and
  *   LinkedIn, which crop shared links to this shape.
  *
@@ -18,14 +27,22 @@ import { isOptimizable } from "@/lib/imageUrl";
  * editor) and /og/[slug] (every story's link-preview image).
  */
 
-export type ShareCardShape = "portrait" | "landscape";
+export type ShareCardShape = "portrait" | "story" | "square" | "landscape";
+export const SHARE_CARD_SHAPES: ShareCardShape[] = ["portrait", "story", "square", "landscape"];
 
 export const SHARE_CARD_SIZES: Record<ShareCardShape, { width: number; height: number }> = {
   portrait: { width: 1080, height: 1350 },
+  story: { width: 1080, height: 1920 },
+  square: { width: 1080, height: 1080 },
   landscape: { width: 1200, height: 630 },
 };
 
+
+// The website's colours.
 const ORANGE = "#f7941d";
+const GOLD = "#fbb03b";
+const INDIGO = "#2d1b69";
+const NIGHT = "#120a33";
 const INK = "#07060d";
 
 /** Google Fonts as TrueType (the image renderer can't read woff2), cached for the life of the server. */
@@ -53,14 +70,14 @@ function googleFont(family: string, weight: number) {
 }
 
 /** The photo as a data URL, or null if it can't be used (missing, too big, or a format the renderer can't draw). */
-async function loadImage(src: string, origin: string): Promise<string | null> {
+async function loadImage(src: string, origin: string, width: 1200 | 1920 = 1200): Promise<string | null> {
   try {
     const url = new URL(src, origin);
     if (url.protocol !== "https:" && url.origin !== origin) return null;
     // Our own photos come through the image optimizer at card width (as JPEG), not as the
     // full-size original: much faster, and the finished card is far smaller.
     const viaOptimizer = isOptimizable(src) && !src.endsWith(".svg");
-    const target = viaOptimizer ? new URL(`/_next/image?url=${encodeURIComponent(src)}&w=1200&q=80`, origin) : url;
+    const target = viaOptimizer ? new URL(`/_next/image?url=${encodeURIComponent(src)}&w=${width}&q=80`, origin) : url;
     let res = await fetch(target, { headers: { Accept: "image/jpeg,image/png" }, signal: AbortSignal.timeout(8_000) });
     if (viaOptimizer && !res.ok) res = await fetch(url, { signal: AbortSignal.timeout(8_000) });
     const type = res.headers.get("content-type") ?? "";
@@ -73,13 +90,16 @@ async function loadImage(src: string, origin: string): Promise<string | null> {
   }
 }
 
-/** Shorter headlines get bigger letters. */
-function textSize(text: string, shape: ShareCardShape) {
-  const steps = shape === "portrait" ? [156, 132, 112, 96] : [96, 82, 70, 60];
-  if (text.length <= 20) return steps[0];
-  if (text.length <= 34) return steps[1];
-  if (text.length <= 55) return steps[2];
-  return steps[3];
+
+/** Shorter headlines get bigger letters. Tall shapes (portrait, story, square) use the big scale. */
+function textSize(text: string, shape: ShareCardShape, design: ShareDesign) {
+  const tall = shape !== "landscape";
+  const steps = design === "quote" ? (tall ? [104, 92, 80, 68] : [64, 56, 50, 44]) : tall ? [156, 132, 112, 96] : [96, 82, 70, 60];
+  const n = text.length;
+  const step = n <= 20 ? 0 : n <= 34 ? 1 : n <= 55 ? 2 : 3;
+  // A square card has less height for the words; a story card has more.
+  const factor = shape === "square" ? 0.86 : shape === "story" ? 1.06 : 1;
+  return Math.round(steps[step] * factor);
 }
 
 /** Where the photo is anchored when it's cropped, as "x% y%" (defaults to a little above centre, where faces usually are). */
@@ -89,6 +109,9 @@ function position(focus?: { x: number; y: number } | null) {
   return `${clamp(focus.x)}% ${clamp(focus.y)}%`;
 }
 
+/** The label in the badge above the headline, for designs that have one. */
+const BADGE: Partial<Record<ShareDesign, string>> = { breaking: "Breaking news", transfer: "Transfer news" };
+
 export async function renderShareCard({
   origin,
   image,
@@ -96,21 +119,34 @@ export async function renderShareCard({
   shape,
   focus,
   headers,
+  design = "classic",
+  source,
+  quoteBy,
 }: {
   origin: string;
   image?: string | null;
+  /** The share headline, or for the quote design the quote itself. */
   text: string;
   shape: ShareCardShape;
   /** The photo's focal point in percent (see the editor's focal-point picker). */
   focus?: { x: number; y: number } | null;
   headers?: Record<string, string>;
+  design?: ShareDesign;
+  /** Shown small at the bottom as "Source: …" (news and quote cards). */
+  source?: string | null;
+  /** Who said the quote (quote design). */
+  quoteBy?: string | null;
 }): Promise<ImageResponse> {
   const { width, height } = SHARE_CARD_SIZES[shape];
-  const portrait = shape === "portrait";
-  const copy = text.trim().replace(/\s+/g, " ").slice(0, portrait ? 80 : 90) || "You need to see this";
+  const tall = shape !== "landscape";
+  const quote = design === "quote";
+  const copy = text.trim().replace(/\s+/g, " ").replace(/^["“”]+|["“”]+$/g, "").slice(0, quote ? 140 : tall ? 80 : 90) || "You need to see this";
+  // Outlet names sometimes arrive with a trailing dash or bar ("Score Nigeria -").
+  const credit = source?.trim().replace(/[\s|:–—-]+$/, "").slice(0, 40);
+  const speaker = quoteBy?.trim().slice(0, 40);
 
   const [photo, logo, display, body] = await Promise.all([
-    image ? loadImage(image, origin) : Promise.resolve(null),
+    image ? loadImage(image, origin, shape === "story" ? 1920 : 1200) : Promise.resolve(null),
     loadImage("/logo.png", origin),
     googleFont("Anton", 400),
     googleFont("Barlow Condensed", 600),
@@ -120,54 +156,66 @@ export async function renderShareCard({
     ...(body ? [{ name: "Body", data: body, weight: 600 as const, style: "normal" as const }] : []),
   ];
 
-  // Sizes for each shape: logo width, side padding, gap above the bottom, orange line size.
-  const s = portrait
-    ? { logo: 150, pad: 60, bottom: 96, cta: 46, gap: 26, fade: "38%" }
-    : { logo: 96, pad: 56, bottom: 40, cta: 30, gap: 14, fade: "30%" };
+  // Sizes per shape: logo width, side padding, gap above the bottom, orange line size, badge size.
+  const s = tall
+    ? { logo: 150, pad: 60, bottom: shape === "story" ? 170 : shape === "square" ? 70 : 96, cta: 46, gap: 26, badge: 40, source: 26, fade: shape === "story" ? "46%" : "38%" }
+    : { logo: 96, pad: 56, bottom: 40, cta: 30, gap: 14, badge: 26, source: 18, fade: "30%" };
   const logoHeight = Math.round((s.logo * 514) / 586);
+  // The quote design darkens the photo more so the longer words stay readable.
+  const shade = quote
+    ? `linear-gradient(180deg, rgba(7,6,13,0.55) 0%, rgba(7,6,13,0.55) 30%, rgba(7,6,13,0.88) 60%, ${INK} 100%)`
+    : design === "transfer"
+      ? `linear-gradient(180deg, rgba(18,10,51,0.35) 0%, rgba(18,10,51,0) 16%, rgba(18,10,51,0) ${s.fade}, rgba(45,27,105,0.82) 64%, ${INDIGO} 82%, ${NIGHT} 100%)`
+      : `linear-gradient(180deg, rgba(7,6,13,0.35) 0%, rgba(7,6,13,0) 16%, rgba(7,6,13,0) ${s.fade}, rgba(7,6,13,0.72) 62%, rgba(7,6,13,0.96) 80%, ${INK} 100%)`;
+  const badge = BADGE[design];
 
   return new ImageResponse(
     (
       <div style={{ width, height, display: "flex", position: "relative", background: INK, fontFamily: "Body" }}>
         {photo && (
-          // eslint-disable-next-line @next/next/no-img-element -- rendered into a PNG, not a web page
+          // eslint-disable-next-line @next/next/no-img-element -- rendered into an image, not a web page
           <img src={photo} alt="" width={width} height={height} style={{ position: "absolute", top: 0, left: 0, width, height, objectFit: "cover", objectPosition: position(focus) }} />
         )}
-        {/* A light shade at the top for the logo, then a deep fade to near-black behind the headline. */}
-        <div
-          style={{
-            position: "absolute",
-            top: 0,
-            left: 0,
-            width,
-            height,
-            display: "flex",
-            backgroundImage: `linear-gradient(180deg, rgba(7,6,13,0.35) 0%, rgba(7,6,13,0) 16%, rgba(7,6,13,0) ${s.fade}, rgba(7,6,13,0.72) 62%, rgba(7,6,13,0.96) 80%, ${INK} 100%)`,
-          }}
-        />
+        <div style={{ position: "absolute", top: 0, left: 0, width, height, display: "flex", backgroundImage: shade }} />
+
+        {/* Breaking: an orange strip across the very top, under the logo. */}
+        {design === "breaking" && <div style={{ position: "absolute", top: 0, left: 0, width, height: tall ? 14 : 9, display: "flex", background: ORANGE }} />}
+
         {logo && (
-          // eslint-disable-next-line @next/next/no-img-element -- rendered into a PNG, not a web page
-          <img src={logo} alt="" width={s.logo} height={logoHeight} style={{ position: "absolute", top: portrait ? 44 : 28, left: portrait ? 48 : 36, width: s.logo, height: logoHeight, objectFit: "contain" }} />
+          // eslint-disable-next-line @next/next/no-img-element -- rendered into an image, not a web page
+          <img src={logo} alt="" width={s.logo} height={logoHeight} style={{ position: "absolute", top: tall ? 44 : 28, left: tall ? 48 : 36, width: s.logo, height: logoHeight, objectFit: "contain" }} />
         )}
-        <div
-          style={{
-            position: "absolute",
-            left: s.pad,
-            right: s.pad,
-            bottom: s.bottom,
-            display: "flex",
-            flexDirection: "column",
-            alignItems: "center",
-          }}
-        >
+
+        <div style={{ position: "absolute", left: s.pad, right: s.pad, bottom: s.bottom, display: "flex", flexDirection: "column", alignItems: "center" }}>
+          {badge && (
+            <div
+              style={{
+                display: "flex",
+                marginBottom: s.gap,
+                padding: tall ? "10px 26px 8px" : "6px 16px 5px",
+                background: design === "breaking" ? ORANGE : GOLD,
+                color: NIGHT,
+                fontFamily: "Display",
+                fontSize: s.badge,
+                letterSpacing: 2,
+                textTransform: "uppercase",
+                transform: "rotate(-2deg)",
+              }}
+            >
+              {badge}
+            </div>
+          )}
+          {quote && (
+            <div style={{ display: "flex", fontFamily: "Display", fontSize: tall ? 220 : 130, lineHeight: 0.8, color: ORANGE, height: tall ? 130 : 78 }}>“</div>
+          )}
           <div
             style={{
               display: "flex",
               justifyContent: "center",
               textAlign: "center",
               fontFamily: "Display",
-              fontSize: textSize(copy, shape),
-              lineHeight: 1.02,
+              fontSize: textSize(copy, shape, design),
+              lineHeight: quote ? 1.08 : 1.02,
               color: "#ffffff",
               textTransform: "uppercase",
               textShadow: "0 4px 24px rgba(0,0,0,0.45)",
@@ -175,11 +223,34 @@ export async function renderShareCard({
           >
             {copy}
           </div>
-          <div style={{ display: "flex", marginTop: s.gap, fontSize: s.cta, color: ORANGE, letterSpacing: 2, textTransform: "uppercase" }}>
+          {quote && speaker && (
+            <div style={{ display: "flex", marginTop: s.gap, fontFamily: "Display", fontSize: s.badge, color: ORANGE, letterSpacing: 1, textTransform: "uppercase" }}>
+              {`— ${speaker}`}
+            </div>
+          )}
+          <div style={{ display: "flex", marginTop: s.gap, fontSize: s.cta, color: quote ? "#ffffff" : ORANGE, letterSpacing: 2, textTransform: "uppercase" }}>
             {/* On a post readers go through the bio link (the /links hub); a link preview is the link itself. */}
-            {portrait ? "Link in bio for more" : "Tap to read the full story"}
+            {tall ? "Link in bio for more" : "Tap to read the full story"}
           </div>
         </div>
+
+        {credit && (
+          <div
+            style={{
+              position: "absolute",
+              left: 0,
+              right: 0,
+              bottom: tall ? 28 : 12,
+              display: "flex",
+              justifyContent: "center",
+              fontSize: s.source,
+              color: "rgba(255,255,255,0.6)",
+              letterSpacing: 1,
+            }}
+          >
+            {`Source: ${credit}`}
+          </div>
+        )}
       </div>
     ),
     { width, height, fonts: fonts.length ? fonts : undefined, headers }

@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { SHARE_DESIGNS, SHARE_DESIGN_LABELS, pullQuote, type ShareDesign } from "@/lib/shareDesigns";
+import type { ShareCardShape } from "@/lib/shareCard";
 import {
   Check,
   ClipboardText,
@@ -44,10 +46,18 @@ const ICONS: Record<SocialPlatform, typeof XLogo> = {
 
 const noSubscribe = () => () => {};
 
+const SHAPES: { id: ShareCardShape; label: string; note: string; aspect: string }[] = [
+  { id: "portrait", label: "Feed 4:5", note: "Instagram, Facebook and TikTok feeds", aspect: "aspect-[4/5]" },
+  { id: "story", label: "Story 9:16", note: "TikTok, Reels and WhatsApp Status", aspect: "aspect-[9/16]" },
+  { id: "square", label: "Square 1:1", note: "Any feed", aspect: "aspect-square" },
+  { id: "landscape", label: "Link 1.91:1", note: "Link previews (X, WhatsApp, Facebook)", aspect: "aspect-[1200/630]" },
+];
+
 /**
- * The one share image for Facebook + Instagram and TikTok photo posts:
- * 1080 × 1350 portrait in the Onibsport template, made from the story photo
- * and the share headline. The same headline goes on the story's link preview.
+ * The story's share image in the Onibsport templates: choose a design
+ * (Classic, Breaking, Transfer, or Quote when the story has a pull quote) and a
+ * size, then download. The design is saved with the story and also used for
+ * its link preview; the share headline goes on every design except Quote.
  */
 function ShareImage({
   photos,
@@ -55,13 +65,25 @@ function ShareImage({
   text,
   onTextChange,
   title,
+  design,
+  onDesignChange,
+  body,
+  source,
 }: {
   photos: { label: string; src: string }[];
   focus?: string;
   text: string;
   onTextChange: (text: string) => void;
   title: string;
+  design: ShareDesign;
+  onDesignChange: (design: ShareDesign) => void;
+  body: string;
+  source?: string;
 }) {
+  const [shape, setShape] = useState<ShareCardShape>("portrait");
+  const quote = pullQuote(body);
+  const designs = SHARE_DESIGNS.filter((d) => d !== "quote" || quote);
+  const activeDesign = designs.includes(design) ? design : "classic";
   const [photo, setPhoto] = useState(photos[0]?.src ?? "");
   const headline = text.trim() || title;
   // The preview catches up a moment after typing stops, rather than on every key.
@@ -71,7 +93,16 @@ function ShareImage({
     return () => window.clearTimeout(id);
   }, [headline]);
   const chosen = photos.some((p) => p.src === photo) ? photo : (photos[0]?.src ?? "");
-  const query = new URLSearchParams({ image: chosen, text: shown, ...(focus && chosen === photos[0]?.src ? { focus } : {}) }).toString();
+  const query = new URLSearchParams({
+    image: chosen,
+    text: activeDesign === "quote" && quote ? quote.text : shown,
+    design: activeDesign,
+    shape,
+    ...(activeDesign === "quote" && quote?.by ? { by: quote.by } : {}),
+    ...(source?.trim() ? { source: source.trim() } : {}),
+    ...(focus && chosen === photos[0]?.src ? { focus } : {}),
+  }).toString();
+  const shapeInfo = SHAPES.find((x) => x.id === shape)!;
   const src = `/api/admin/social-image?${query}`;
 
   return (
@@ -81,12 +112,49 @@ function ShareImage({
         Share image
       </h3>
       <p className="mt-1 text-xs text-muted">
-        One image for Facebook, Instagram and TikTok: 1080 × 1350 portrait (4:5), with &quot;Link in bio for more&quot; under the headline. Readers find the story on your
-        links page, under &quot;Just posted&quot;.
+        Pick a design and a size, then download. The design is saved with the story and also used when its link is shared. Readers find the story on your links page, under
+        &quot;Just posted&quot;.
       </p>
+      <div role="radiogroup" aria-label="Design" className="mt-3 flex flex-wrap gap-1.5">
+        {designs.map((d) => (
+          <button
+            key={d}
+            type="button"
+            role="radio"
+            aria-checked={activeDesign === d}
+            onClick={() => onDesignChange(d)}
+            className={cn(
+              "cursor-pointer rounded-full px-3.5 py-1.5 text-xs font-bold transition-colors",
+              activeDesign === d ? "bg-night text-white" : "bg-paper text-ink/70 ring-1 ring-line hover:text-ink"
+            )}
+          >
+            {SHARE_DESIGN_LABELS[d]}
+          </button>
+        ))}
+      </div>
+      {!quote && <p className="mt-1.5 text-[11px] text-muted">Quote appears when the story has a pull quote (a line starting with &gt; in the body).</p>}
+      <div role="radiogroup" aria-label="Size" className="mt-2 flex flex-wrap gap-1.5">
+        {SHAPES.map((x) => (
+          <button
+            key={x.id}
+            type="button"
+            role="radio"
+            aria-checked={shape === x.id}
+            title={x.note}
+            onClick={() => setShape(x.id)}
+            className={cn(
+              "cursor-pointer rounded-full px-3 py-1 text-[11px] font-bold transition-colors",
+              shape === x.id ? "bg-orange text-ink" : "bg-white text-ink/70 ring-1 ring-line hover:text-ink"
+            )}
+          >
+            {x.label}
+          </button>
+        ))}
+      </div>
+      <p className="mt-1 text-[11px] text-muted">{shapeInfo.note}</p>
       <div className="mt-3 grid gap-4 sm:grid-cols-[200px_minmax(0,1fr)]">
         {/* eslint-disable-next-line @next/next/no-img-element -- a generated PNG from our own route */}
-        <img key={src} src={src} alt="Share image preview" width={1080} height={1350} className="aspect-[4/5] w-full max-w-[200px] rounded-xl bg-paper object-cover ring-1 ring-line" />
+        <img key={src} src={src} alt="Share image preview" className={cn("w-full max-w-[200px] self-start rounded-xl bg-paper object-cover ring-1 ring-line", shapeInfo.aspect)} />
         <div className="space-y-3">
           {photos.length > 1 && (
             <div role="radiogroup" aria-label="Photo" className="flex flex-wrap gap-1.5">
@@ -128,7 +196,7 @@ function ShareImage({
           </div>
           <a
             href={`${src}&download=1`}
-            download="onibsport-share-image.png"
+            download={`onibsport-${activeDesign}-${shape}.png`}
             className="inline-flex items-center gap-1.5 rounded-full bg-night px-4 py-2 text-sm font-bold text-white hover:bg-indigo"
           >
             <DownloadSimple size={16} weight="bold" aria-hidden="true" />
@@ -170,6 +238,9 @@ export default function SocialPostsPanel({
   shareText,
   onShareTextChange,
   focus,
+  shareDesign = "classic",
+  onShareDesignChange,
+  source,
 }: {
   slug: string;
   published: boolean;
@@ -184,6 +255,11 @@ export default function SocialPostsPanel({
   onShareTextChange: (text: string) => void;
   /** The lead photo focal point. */
   focus?: string;
+  /** The share image design, saved with the story (Article.shareDesign). */
+  shareDesign?: ShareDesign;
+  onShareDesignChange?: (design: ShareDesign) => void;
+  /** The source outlet, shown as "Source: …" on the card. */
+  source?: string;
 }) {
   const origin = useSyncExternalStore(noSubscribe, () => window.location.origin, () => "");
   const [active, setActive] = useState<SocialPlatform>("facebook");
@@ -431,7 +507,12 @@ export default function SocialPostsPanel({
       )}
 
       {photos.length > 0 && canWrite && (
-        <ShareImage photos={photos} focus={focus} text={shareText} onTextChange={onShareTextChange} title={article.title} />
+        <ShareImage photos={photos} focus={focus} text={shareText} onTextChange={onShareTextChange} title={article.title}
+          design={shareDesign}
+          onDesignChange={(d) => onShareDesignChange?.(d)}
+          body={article.body}
+          source={source}
+        />
       )}
 
       {error && (
