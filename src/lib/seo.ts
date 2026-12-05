@@ -6,6 +6,11 @@ function siteUrl() {
   return process.env.SITE_URL ?? "http://localhost:3000";
 }
 
+/** Structured data for a <script type="application/ld+json">, with "<" escaped so text can't close the tag. */
+export function jsonLdScript(data: unknown) {
+  return JSON.stringify(data).replace(/</g, "\\u003c");
+}
+
 export function absoluteUrl(path: string) {
   return new URL(path, siteUrl()).toString();
 }

@@ -16,7 +16,7 @@ import AutoRefresh from "@/components/AutoRefresh";
 import HubIntro from "@/components/league/HubIntro";
 import HubPortal from "@/components/league/HubPortal";
 import TransferTimeline from "@/components/league/TransferTimeline";
-import { breadcrumbJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 import SectionHeading from "@/components/SectionHeading";
 
 export const revalidate = 60;
@@ -109,7 +109,7 @@ export default async function CategoryPage({ params }: { params: Promise<{ slug:
 
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
       {liveOrSoon(fixtures) && <AutoRefresh />}
 
       {portalWord ? (
