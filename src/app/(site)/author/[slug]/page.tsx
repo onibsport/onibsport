@@ -6,7 +6,7 @@ import { getArticlesByAuthor } from "@/lib/data/db-articles";
 import { getAuthorBySlug, initials } from "@/lib/authors";
 import ArticleCard from "@/components/ArticleCard";
 import NewsImage from "@/components/ui/NewsImage";
-import { absoluteUrl, breadcrumbJsonLd } from "@/lib/seo";
+import { absoluteUrl, breadcrumbJsonLd, jsonLdScript } from "@/lib/seo";
 
 export const revalidate = 300;
 
@@ -59,7 +59,7 @@ export default async function AuthorPage({ params }: { params: Promise<{ slug: s
   return (
     <div className="mx-auto max-w-[1400px] px-4 py-10 sm:px-6 sm:py-14">
       {jsonLd.map((data, i) => (
-        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(data) }} />
       ))}
       <nav aria-label="Breadcrumb" className="text-sm text-muted">
         <Link href="/" className="hover:text-ink">

@@ -11,7 +11,7 @@ import PointerFx from "@/components/fx/PointerFx";
 import TicketIntro from "@/components/fx/TicketIntro";
 import SmoothScroll from "@/components/fx/SmoothScroll";
 import { getFirstBreakingArticle } from "@/lib/data/db-articles";
-import { organizationJsonLd, websiteJsonLd } from "@/lib/seo";
+import { organizationJsonLd, websiteJsonLd, jsonLdScript } from "@/lib/seo";
 
 const shoulders = Big_Shoulders({
   variable: "--font-shoulders",
@@ -75,7 +75,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
     <html lang="en" className={`${shoulders.variable} ${archivo.variable} h-full antialiased`} suppressHydrationWarning>
       <body className="flex min-h-full flex-col">
         {siteJsonLd.map((data, i) => (
-          <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+          <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(data) }} />
         ))}
         <a
           href="#main"

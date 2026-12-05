@@ -16,6 +16,9 @@ export const FALLBACK_PHOTO = "/covers/default-cover.jpg";
 /** Widths the image optimizer accepts (the default deviceSizes in next.config). */
 type OptimizedWidth = 640 | 750 | 828 | 1080 | 1200 | 1920;
 
+/** Our Vercel Blob store (older uploads); must match next.config. */
+const BLOB_HOST = "eexfevqh1llzlmdx.public.blob.vercel-storage.com";
+
 /** The R2 bucket's public host, e.g. pub-xxxx.r2.dev (from NEXT_PUBLIC_R2_PUBLIC_URL). */
 const R2_HOST = (() => {
   try {
@@ -27,7 +30,7 @@ const R2_HOST = (() => {
 
 /** True for photos we store ourselves: Vercel Blob (older uploads) or Cloudflare R2 (new uploads). */
 export function isOwnPhotoHost(hostname: string): boolean {
-  return hostname.endsWith(".public.blob.vercel-storage.com") || hostname.endsWith(".r2.dev") || (!!R2_HOST && hostname === R2_HOST);
+  return hostname === BLOB_HOST || (!!R2_HOST && hostname === R2_HOST);
 }
 
 /** True for images the optimizer is allowed to fetch: this site's own files and our stored uploads. */

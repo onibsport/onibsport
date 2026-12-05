@@ -15,7 +15,7 @@ import NewsImage from "@/components/ui/NewsImage";
 import FullImage from "@/components/ui/FullImage";
 import ReadingProgress from "@/components/article/ReadingProgress";
 import ArticleVideo from "@/components/article/ArticleVideo";
-import { breadcrumbJsonLd, newsArticleJsonLd } from "@/lib/seo";
+import { breadcrumbJsonLd, newsArticleJsonLd, jsonLdScript } from "@/lib/seo";
 import { shareImageFor } from "@/lib/shareImage";
 import { authorPath, getAuthorByName, initials } from "@/lib/authors";
 import BreakingAlerts from "@/components/BreakingAlerts";
@@ -97,7 +97,7 @@ export default async function ArticlePage({ params }: { params: Promise<{ slug: 
     <>
       <ReadingProgress color={theme.tint} />
       {jsonLd.map((data, i) => (
-        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(data) }} />
+        <script key={i} type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(data) }} />
       ))}
 
       <article className="programme-paper text-ink">
